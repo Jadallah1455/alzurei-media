@@ -1,5 +1,11 @@
 name: Build videos
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      rebuild:
+        description: Re-encode every Drive video instead of reusing the live copies
+        type: boolean
+        default: false
 permissions:
   contents: read
   pages: write
@@ -16,12 +22,21 @@ jobs:
       - name: Download from Drive and encode
         run: |
           set -euo pipefail
+          LIVE=https://jadallah1455.github.io/alzurei-media
           mkdir -p src site
           cp index.html site/
+          # files encoded elsewhere (sent by phone, not on Drive) are committed in extra/
+          cp extra/*.mp4 site/ 2>/dev/null || true
           n=0
           while read -r id; do
             [ -z "$id" ] && continue
             n=$((n+1)); name=$(printf "v%02d.mp4" $n)
+            # reuse what is already live, so adding one video does not re-encode all of them
+            if [ "${{ inputs.rebuild }}" != "true" ] \
+              && curl -sfL -o "site/$name" "$LIVE/$name" \
+              && curl -sfL -o "site/${name%.mp4}-p.mp4" "$LIVE/${name%.mp4}-p.mp4"; then
+              echo "$name reused"; continue
+            fi
             curl -sSL --retry 5 -o "src/$id" "https://drive.usercontent.google.com/download?id=$id&export=download&confirm=t"
             tr=$(ffprobe -v error -select_streams v:0 -show_entries stream=color_transfer -of csv=p=0 "src/$id" | tr -d ',\r')
             fit="scale='if(gt(iw,ih),min(1280,iw),-2)':'if(gt(iw,ih),-2,min(1280,ih))'"
