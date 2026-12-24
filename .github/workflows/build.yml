@@ -17,8 +17,6 @@ jobs:
     environment: github-pages
     steps:
       - uses: actions/checkout@v4
-      - name: Install ffmpeg
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - name: Download from Drive and encode
         run: |
           set -euo pipefail
@@ -37,6 +35,7 @@ jobs:
               && curl -sfL -o "site/${name%.mp4}-p.mp4" "$LIVE/${name%.mp4}-p.mp4"; then
               echo "$name reused"; continue
             fi
+            command -v ffmpeg >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; }
             curl -sSL --retry 5 -o "src/$id" "https://drive.usercontent.google.com/download?id=$id&export=download&confirm=t"
             tr=$(ffprobe -v error -select_streams v:0 -show_entries stream=color_transfer -of csv=p=0 "src/$id" | tr -d ',\r')
             fit="scale='if(gt(iw,ih),min(1280,iw),-2)':'if(gt(iw,ih),-2,min(1280,ih))'"
